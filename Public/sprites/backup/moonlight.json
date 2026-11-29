@@ -1,0 +1,16 @@
+{
+  "frameWidth": 192,
+  "frameHeight": 192,
+  "displayScale": 0.5,
+  "anchor":     { "x": 0.5,  "y": 0.92 },
+  "wandOrigin": { "x": 0.38, "y": 0.55 },
+  "animations": {
+    "idle":  { "row": 0, "frames": 4, "fps": 6,  "loop": true  },
+    "walk":  { "row": 1, "frames": 8, "fps": 12, "loop": true  },
+    "jump":  { "row": 2, "frames": 2, "fps": 4,  "loop": false },
+    "aim":   { "row": 3, "frames": 2, "fps": 4,  "loop": true  },
+    "shoot": { "row": 4, "frames": 4, "fps": 14, "loop": false },
+    "hurt":  { "row": 5, "frames": 2, "fps": 10, "loop": false },
+    "dead":  { "row": 6, "frames": 6, "fps": 8,  "loop": false }
+  }
+}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magical Girls: Worms</title>
+<script type="importmap">
+{ "imports": { "@discord/embedded-app-sdk": "https://esm.sh/@discord/embedded-app-sdk" } }
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0616; overflow: hidden;
+    font-family: system-ui, sans-serif; color: #fff; }
+  #wrap { position: relative; width: 100vw; height: 100vh; display: grid; place-items: center; }
+  canvas#game { max-width: 100vw; max-height: 100vh; aspect-ratio: 16 / 9;
+    display: block; cursor: crosshair; border-radius: 8px; }
+  #hud { position: absolute; inset: 0; pointer-events: none; padding: 16px; }
+  #topbar { display: flex; gap: 24px; justify-content: space-between;
+    font-weight: 600; letter-spacing: .04em; text-shadow: 0 2px 8px #000; }
+  #abilities { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; pointer-events: auto; }
+  .ability { padding: 10px 18px; border-radius: 999px; border: 2px solid #ffffff44;
+    background: #1c0f33cc; color: #fff; font: inherit; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(6px); transition: .15s; }
+  .ability:hover { border-color: #ff9ad5; }
+  .ability.sel { background: #ff6ec7; border-color: #fff; color: #1c0f33; }
+  .ability:disabled { opacity: .35; cursor: not-allowed; }
+  .ability.ultimate { border-color: #ffd66e; }
+  .ability.ultimate.sel { background: #ffd66e; color: #1c0f33; border-color: #fff; }
+  .ability.special { border-color: #a9d8ff; }
+  .ability.special.sel { background: #a9d8ff; color: #1c0f33; border-color: #fff; }
+  #status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 28px; font-weight: 700; text-shadow: 0 4px 20px #000;
+    text-align: center; pointer-events: none; }
+
+  #lobby { position: fixed; inset: 0; z-index: 10; overflow-y: auto; padding: 20px;
+    display: grid; place-items: center;
+    background: rgba(11, 6, 22, 0.72); backdrop-filter: blur(6px); }
+  #lobby.hidden { display: none; }
+  .lobby-panel { background: rgba(28, 15, 51, 0.96);
+    border: 1px solid #ffffff22; border-radius: 16px;
+    padding: 24px 32px; max-width: 1100px; width: 100%;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
+  .lobby-panel h1 { text-align: center; font-size: 30px; margin: 0 0 6px 0;
+    background: linear-gradient(90deg, #ff6ec7, #5ad2ff);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; }
+  .subtitle { text-align: center; color: #ffffff88; margin: 0 0 18px 0; font-size: 14px; }
+
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 18px; }
+  .team { background: #ffffff08; border-radius: 12px; padding: 14px;
+    border: 2px solid transparent; }
+  .team.team-0 { border-color: #ff6ec755; }
+  .team.team-1 { border-color: #5ad2ff55; }
+  .team h2 { margin: 0 0 10px 0; font-size: 16px; display: flex; justify-content: space-between; }
+  .team-0 h2 { color: #ff9ad5; }
+  .team-1 h2 { color: #7fd8ff; }
+  .team .count { color: #ffffff66; font-weight: normal; font-size: 13px; }
+  .player-list { list-style: none; margin: 0 0 10px 0; padding: 0; min-height: 96px; }
+  .player-list li { padding: 6px 10px; border-radius: 6px; margin-bottom: 4px;
+    background: #ffffff0a; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+  .player-list li.you { background: #ff6ec722; color: #ffc8e8; }
+  .player-list li .role { color: #ffffff88; font-style: italic; font-weight: 600; }
+  .player-list li .badge { font-size: 10px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: #ffd66e; align-self: center; }
+  .join-btn { width: 100%; padding: 8px; border: none; border-radius: 8px;
+    font: inherit; font-weight: 600; cursor: pointer; transition: .15s;
+    background: #ffffff14; color: #fff; }
+  .join-btn:hover:not(:disabled) { background: #ffffff28; }
+  .join-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .join-btn.your-team { background: #ff6ec7; color: #1c0f33; }
+
+  .section-label { color: #ffffff88; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .1em; margin: 8px 0 10px 0; }
+
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .mode-option { background: #ffffff08; border-radius: 10px; padding: 12px;
+    border: 2px solid transparent; text-align: center; }
+  .mode-option.host { cursor: pointer; }
+  .mode-option.host:hover { border-color: #ffffff33; }
+  .mode-option.selected { border-color: #ff6ec7; background: #ff6ec714; }
+  .mode-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .mode-desc { font-size: 11px; color: #ffffff77; line-height: 1.3; }
+
+  .roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .role-card { --role-color: #ffffff;
+    background: #ffffff08; border-radius: 10px; padding: 10px;
+    border: 2px solid transparent; text-align: left; transition: .15s;
+    position: relative; }
+  .role-card.host, .role-card.pickable { cursor: pointer; }
+  .role-card.pickable:hover { border-color: var(--role-color); background: #ffffff10; }
+  .role-card.mine { border-color: var(--role-color); background: #ffffff14;
+    box-shadow: 0 0 16px -4px var(--role-color); }
+  .role-card.taken { opacity: .35; cursor: not-allowed; }
+  .role-card.enemy { opacity: .7; }
+  .role-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .role-icon { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0;
+    background: rgba(0,0,0,0.25); }
+  .role-name { font-weight: 700; font-size: 13px; color: var(--role-color); }
+  .role-blurb { font-size: 11px; color: #ffffff88; line-height: 1.3; }
+  .role-picked-by { font-size: 10px; color: var(--role-color); margin-top: 4px; font-weight: 600; }
+
+  .maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .map-option { background: #ffffff08; border-radius: 10px; padding: 10px;
+    border: 2px solid transparent; text-align: center; }
+  .map-option.host { cursor: pointer; }
+  .map-option.host:hover { border-color: #ffffff33; }
+  .map-option.selected { border-color: #ff6ec7; background: #ff6ec714; }
+  .map-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9;
+    border-radius: 6px; display: block; margin-bottom: 8px; }
+  .map-name { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+  .map-desc { font-size: 11px; color: #ffffff77; }
+
+  .lobby-actions { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+  #lobby-hint { color: #ffffff88; font-size: 13px; }
+  #start-btn { padding: 12px 32px; border: none; border-radius: 10px;
+    font: inherit; font-weight: 700; font-size: 16px; cursor: pointer;
+    background: linear-gradient(135deg, #ff6ec7, #5ad2ff); color: #1c0f33; transition: .15s; }
+  #start-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 24px #ff6ec744; }
+  #start-btn:disabled { opacity: .4; cursor: not-allowed; }
+  #start-btn.hidden { display: none; }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="1600" height="900"></canvas>
+    <div id="hud">
+      <div id="topbar">
+        <span id="team">Connecting…</span>
+        <span id="gamestate"></span>
+        <span id="timer"></span>
+        <span id="wind"></span>
+        <span id="move"></span>
+      </div>
+      <div id="abilities"></div>
+      <div id="status"></div>
+    </div>
+
+    <div id="lobby" class="hidden">
+      <div class="lobby-panel">
+        <h1>✦ Magical Girls ✦</h1>
+        <p class="subtitle">Choose a team, mode, role and battlefield</p>
+        <div class="teams">
+          <div class="team team-0">
+            <h2>Starlight <span class="count" id="count-0">0/4</span></h2>
+            <ul class="player-list" id="list-0"></ul>
+            <button class="join-btn" id="join-0"></button>
+          </div>
+          <div class="team team-1">
+            <h2>Moonlight <span class="count" id="count-1">0/4</span></h2>
+            <ul class="player-list" id="list-1"></ul>
+            <button class="join-btn" id="join-1"></button>
+          </div>
+        </div>
+        <div class="section-label">Game Mode</div>
+        <div class="modes" id="modes"></div>
+        <div class="section-label">Roles</div>
+        <div class="roles" id="roles"></div>
+        <div class="section-label">Battlefield</div>
+        <div class="maps" id="maps"></div>
+        <div class="lobby-actions">
+          <span id="lobby-hint"></span>
+          <button id="start-btn" class="hidden">Start Game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/public/client.js"></script>
+</body>
+</html>
